@@ -6,8 +6,8 @@
         --window-size=1120,740 --virtual-time-budget=6000 \\
         --screenshot=docs/mockups/search-abba-old.png search-abba-old.html
 
-Both panels are built from the real answer of `bin/mpd-bridge` against the
-running MPD -- same rows, same order, same counts, no invented entry. The only
+Both panels are built from the real answer of the bridge in `kokko_mpd/` against
+the running MPD -- same rows, same order, same counts, no invented entry. The only
 difference is the rule:
 
   old: every hit the bridge ranks (position only sorts them)
@@ -18,15 +18,18 @@ difference is the rule:
 The panels are the panel's own geometry (1120x740 = the panel at device scale
 1.25), the running theme's colours and the covers from the bridge cache.
 """
-import importlib.machinery
-import importlib.util
-import json
 import os
 import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-BRIDGE = os.path.join(os.path.dirname(ROOT), "bin", "mpd-bridge")
+sys.path.insert(0, os.path.dirname(ROOT))
+
+from kokko_mpd import library  # noqa: E402
+from kokko_mpd.connection import dial, target_from  # noqa: E402
+from kokko_mpd.tuning import T  # noqa: E402
+
 ART = os.path.expanduser("~/.cache/kokko-mpd")
 
 BG, FG, ACCENT = "#05182e", "#f6dcac", "#faa968"
@@ -75,15 +78,6 @@ CHIPS = ["Queue", "Search", "Albums", "Artists", "Genres", "Library", "Playlists
          "Radio", "Settings", "Start"]
 
 
-def load_bridge():
-    loader = importlib.machinery.SourceFileLoader("bridge_mock", BRIDGE)
-    spec = importlib.util.spec_from_loader("bridge_mock", loader)
-    mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
-    return mod
-
-
-
 def word_around(value, needle=TERM):
     """The word the term sits in -- "Sabbath" for "S**abba**th"."""
     low = str(value or "").lower()
@@ -98,13 +92,13 @@ def word_around(value, needle=TERM):
         right += 1
     return str(value)[left:right]
 
-def hits(br):
-    conn = br.MPDConn(br.parse_target("127.0.0.1", 6600), "")
-    conn.connect()
-    return br.Bridge().execute_query(conn, "search", {"term": TERM, "limit": 500}), conn
+def hits():
+    target, password = target_from("", 0)
+    conn = dial(target, password, T.CONNECT_TIMEOUT, T.CMD_TIMEOUT)
+    return library.search(conn, {"term": TERM, "limit": 500}, 500), conn
 
 
-def group_totals(br, conn, items):
+def group_totals(conn, items):
     """MPD's own count per group -- the number `a` appends, as the panel shows it."""
     want, filters = [], []
     seen = set()
@@ -119,7 +113,7 @@ def group_totals(br, conn, items):
         filters.append({"tag": item["tag"], "value": item["value"]})
     if not filters:
         return {}
-    totals = br.Bridge().execute_query(conn, "counts", {"filters": filters})
+    totals = library.counts(conn, {"filters": filters}, len(filters) or 1)
     return {key: (totals[i] if i < len(totals) else 0) for i, key in enumerate(want)}
 
 
@@ -188,9 +182,9 @@ def reason(row):
     return ""
 
 
-def render(br, conn, title, rows, cut, why=False):
+def render(conn, title, rows, cut, why=False):
     items = group_rows(rows)
-    totals = group_totals(br, conn, items)
+    totals = group_totals(conn, items)
     body = []
     for item in items:
         if item["kind"] == "header":
@@ -240,8 +234,7 @@ def fmt(seconds):
 
 
 def main():
-    br = load_bridge()
-    rows, conn = hits(br)
+    rows, conn = hits()
     print("Treffer insgesamt: %d" % len(rows))
     better = [r for r in rows if r.get("pos", 2) < 2]
     if better:
@@ -250,9 +243,9 @@ def main():
         kept = list(rows)
     print("nach der neuen Regel: %d" % len(kept))
 
-    old_html = render(br, conn, '<b>%d hits</b> for “%s”' % (len(rows), TERM), rows, False)
-    new_html = render(br, conn, '<b>%d hits</b> for “%s”' % (len(kept), TERM), kept, True)
-    why_html = render(br, conn, '<b>%d hits</b> for “%s”' % (len(rows), TERM), rows,
+    old_html = render(conn, '<b>%d hits</b> for “%s”' % (len(rows), TERM), rows, False)
+    new_html = render(conn, '<b>%d hits</b> for “%s”' % (len(kept), TERM), kept, True)
+    why_html = render(conn, '<b>%d hits</b> for “%s”' % (len(rows), TERM), rows,
                       False, why=True)
     for name, html in (("search-abba-old", old_html), ("search-abba-new", new_html),
                        ("search-abba-why", why_html)):

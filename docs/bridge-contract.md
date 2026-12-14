@@ -1,25 +1,20 @@
 # The bridge contract
 
 What a bridge executable must do so that `BarWidget.qml` can drive it. This file is
-the specification the new bridge (`kokko_mpd/`) is written against, and the
-contract tests in `tests/contract/` check it -- against the frozen `bin/mpd-bridge`
-today, against the new bridge from phase 2 on:
+the specification the bridge (`kokko_mpd/`) is written against, and the contract
+tests in `tests/contract/` check it against `bin/kokko-mpd-bridge`:
 
 ```sh
-python3 tests/contract/run.py                    # bin/mpd-bridge
+python3 tests/contract/run.py                    # bin/kokko-mpd-bridge
 python3 tests/contract/run.py --bridge <file>    # any other bridge executable
 ```
-
-Where the old bridge breaks a rule written here, the test is marked
-`legacy_differs` and reported as an *expected failure* for it; for any other bridge
-it is an ordinary test. Those places are listed at the end.
 
 ## Process
 
 - Started by the widget as `python3 <bridge-file>` (interpreter, not shebang -- a
   checkout without the executable bit must work). Standard library only.
 - One JSON object per line on stdout, UTF-8. A title that cannot be encoded must not
-  end the stream (old bridge: `errors="replace"`).
+  end the stream.
 - stderr is free text; the widget logs every line via `console.warn`. Nothing on
   stderr is parsed.
 - stdin EOF or `quit` → close every MPD connection and exit with code 0. SIGTERM (the
@@ -31,9 +26,9 @@ it is an ordinary test. Those places are listed at the end.
 
 For the tests, the bridge file must also be loadable as a module and expose
 `main() -> int` (`tests/contract/launch.py`). Tuning knobs come in as
-`$KOKKO_MPD_TUNING` (JSON object); the old bridge gets them written onto its module
-globals. Names: `HEALTH_INTERVAL`, `HEALTH_TIMEOUT`, `CMD_IDLE_RENEW`, `CMD_TIMEOUT`,
-`MIN_ROUND_ALIVE`, `RADIO_API`, `RADIO_TIMEOUT`, `RADIO_GRACE`.
+`$KOKKO_MPD_TUNING` (JSON object). Names: `HEALTH_INTERVAL`, `HEALTH_TIMEOUT`,
+`CMD_IDLE_RENEW`, `CMD_TIMEOUT`, `MIN_ROUND_ALIVE`, `RADIO_API`, `RADIO_TIMEOUT`,
+`RADIO_GRACE`.
 
 ## Files
 
@@ -225,10 +220,3 @@ repeated keys joined by `", "`. The widget reads (among others) `state`, `elapse
 4. A mutation is never sent twice because of a lost reply.
 5. Nothing is written to MPD that the widget did not ask for. (The repeat/consume
    rule -- `setopt consume 0` when both are on -- lives in the widget, not here.)
-
-## Where the old bridge differs (`legacy_differs`)
-
-| Test | Old behaviour | Rule |
-|---|---|---|
-| `Startup.test_nothing_is_dialled_before_the_first_config` | dials `127.0.0.1:6600` when it starts, before the widget's `config` arrives | connect only after the first `config` |
-| `ServerHangsUp.test_the_query_in_flight_is_answered_when_the_settings_change` | a query running while the settings change never gets a `result` (guarantee 1) | answer it with an `error` or `dropped` |

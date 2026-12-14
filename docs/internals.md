@@ -1,19 +1,8 @@
 # How kokko.mpd works inside
 
-Two bridges live in this repository while the migration runs. The widget starts
-`bin/mpd-bridge` (the frozen omajam-derived one this document describes) unless
-`shell.json` says otherwise:
-
-```json
-{ "id": "kokko.mpd", "bridge": "next" }
-```
-
-`"next"` starts `bin/kokko-mpd-bridge`, the independently written bridge in
-`kokko_mpd/`; anything else -- including no key at all -- starts the old one. The
-switch restarts only the child process, and a switch is not reported as a crash.
-What both must do is written in [bridge-contract.md](bridge-contract.md), and
-`tests/contract/` checks it against both. The key has no settings-tab row on
-purpose: it is the migration's switch and disappears with the old bridge.
+The widget starts `bin/kokko-mpd-bridge`, the bridge in `kokko_mpd/`. What it
+must do is written in [bridge-contract.md](bridge-contract.md), and
+`tests/contract/` checks it against a fake MPD.
 
 Implementation notes: how the pieces fit together and why they are built this way.
 None of it is needed to *use* the plugin — it is for contributors and the curious.
@@ -138,7 +127,7 @@ control port and then never sends its greeting — no CPU use, and
 `systemctl --user is-active mpd` still says *active*. No MPD protocol message says so,
 and the bridge's `idle` socket has no timeout by design, so the bridge probes the one
 thing that has an answer: the banner. `HEALTH_INTERVAL`, `HEALTH_TIMEOUT` and
-`HEALTH_FAILS` in `bin/mpd-bridge` are the whole policy (20 s, 3 s, two misses in a
+`HEALTH_FAILS` in `kokko_mpd/tuning.py` are the whole policy (20 s, 3 s, two misses in a
 row); the verdict goes out as a `health` event, and every surface asks before it
 speaks — the bar, the hover card, the wallpaper card and the band stop presenting the
 last title as current. The settings tab offers **Restart MPD** as the one action; the
@@ -173,11 +162,12 @@ play indicator. Because the bar and the card both show a spectrum while playing,
 now runs whenever something plays — one small process (measured: about 3 % of one
 core), one writer for all surfaces, no second cava per card.
 
-**The bridge** (`bin/mpd-bridge`, Python, stdlib only) holds the MPD connections
-and talks to the widget in one JSON line per direction; state arrives by MPD
-`idle` push, not by polling. It is a **child process of the widget**, not a shell
-service — under a third-party bar (`charlieras262.floating-bar`) a widget cannot
-reach its own service. The price: one bridge per monitor.
+**The bridge** (`bin/kokko-mpd-bridge`, the `kokko_mpd/` package, Python, stdlib
+only) holds the MPD connections and talks to the widget in one JSON line per
+direction; state arrives by MPD `idle` push, not by polling. It is a **child
+process of the widget**, not a shell service — under a third-party bar
+(`charlieras262.floating-bar`) a widget cannot reach its own service. The price:
+one bridge per monitor.
 
 **The card** is a layer surface of its own with an input mask only over the card
 (the rest stays click-through) and is created only while it is visible. No

@@ -11,8 +11,6 @@ alone. No MPD reachable -> skipped, not failed.
 Important for the bridge part: stdin has to **stay open**. Closed right away,
 the bridge exits on EOF before it has answered.
 """
-import importlib.machinery
-import importlib.util
 import json
 import os
 import shutil
@@ -23,17 +21,12 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BRIDGE = os.path.join(ROOT, "bin", "mpd-bridge")
+sys.path.insert(0, ROOT)
+from kokko_mpd import filters  # noqa: E402
+
+BRIDGE = os.path.join(ROOT, "bin", "kokko-mpd-bridge")
 HOST, PORT = "127.0.0.1", 6600
 META = "+()[]{}*?.'&/"
-
-
-def load_bridge():
-    loader = importlib.machinery.SourceFileLoader("bridge_smoke", BRIDGE)
-    spec = importlib.util.spec_from_loader("bridge_smoke", loader)
-    module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
-    return module
 
 
 def raw(command, wait=0.9):
@@ -154,14 +147,13 @@ def main():
         shutil.rmtree(cache, ignore_errors=True)
 
     print("=== filter expression against real special-character titles ===")
-    module = load_bridge()
     albums = values(raw("list album"), "Album")
     candidates = [a for a in albums if any(ch in a for ch in META)][:6]
     if not candidates:
         print("   skipped: no album with special characters in the library")
     hits = 0
     for name in candidates:
-        expr = module.contains_expression("album", name)
+        expr = filters.icase_contains("album", name)
         found = values(raw("list album " + wire(expr)), "Album")
         hit = name in found
         hits += 1 if hit else 0

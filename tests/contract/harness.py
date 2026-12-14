@@ -29,10 +29,10 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 from fakempd import library  # noqa: E402
 from fakempd.server import FakeMPD  # noqa: E402
 
-DEFAULT_BRIDGE = os.path.join(ROOT, "bin", "mpd-bridge")
+DEFAULT_BRIDGE = os.path.join(ROOT, "bin", "kokko-mpd-bridge")
 LAUNCH = os.path.join(HERE, "launch.py")
 
-# Fast timings for the knobs both bridges must honour (see docs/bridge-contract.md).
+# Fast timings for the knobs the bridge must honour (see docs/bridge-contract.md).
 TUNING = {
     "HEALTH_INTERVAL": 0.3,
     "HEALTH_TIMEOUT": 0.3,
@@ -49,26 +49,6 @@ TUNING = {
 
 def bridge_path() -> str:
     return os.path.abspath(os.environ.get("CONTRACT_BRIDGE") or DEFAULT_BRIDGE)
-
-
-# The frozen old bridge, or a copy of it (run.py --legacy): its known
-# differences are expected failures instead of failures.
-LEGACY = (bridge_path() == os.path.abspath(DEFAULT_BRIDGE)
-          or os.environ.get("CONTRACT_LEGACY") == "1")
-
-
-def legacy_differs(reason):
-    """A rule the new bridge must keep and the frozen old one is known to break.
-
-    Against bin/mpd-bridge the test is an expected failure (and says so in the
-    run); against any other bridge it is an ordinary test.
-    """
-    def wrap(fn):
-        if LEGACY:
-            fn = unittest.expectedFailure(fn)
-        fn.legacy_reason = reason
-        return fn
-    return wrap
 
 
 class BridgeProcess:
@@ -201,8 +181,6 @@ class ContractCase(unittest.TestCase):
     autoconnect = True
 
     def setUp(self):
-        # ids a legacy_differs test knows the old bridge leaves unanswered
-        self.unanswered_ok = set()
         self.home = tempfile.mkdtemp(prefix="kmpd-contract-")
         os.makedirs(os.path.join(self.home, "config"), exist_ok=True)
         self.mpd = self.make_mpd()
@@ -270,8 +248,7 @@ class ContractCase(unittest.TestCase):
                          % "".join(self.bridge.stderr[-20:]))
         bad = self.bridge.since(0, "__unparseable__")
         self.assertEqual(bad, [], "stdout carried a line that is not JSON")
-        fenced = [l for l in self.bridge.stderr if l.startswith("contract fence:")
-                  and not (LEGACY and "('127.0.0.1', 6600)" in l)]
+        fenced = [l for l in self.bridge.stderr if l.startswith("contract fence:")]
         self.assertEqual(fenced, [], "the bridge tried to leave the test sandbox")
 
     def check_every_query_answered(self, timeout=8.0):
@@ -281,8 +258,7 @@ class ContractCase(unittest.TestCase):
             counts = {}
             for r in results:
                 counts[r.get("id")] = counts.get(r.get("id"), 0) + 1
-            missing = [i for i in self.bridge.sent_ids
-                       if counts.get(i, 0) == 0 and i not in self.unanswered_ok]
+            missing = [i for i in self.bridge.sent_ids if counts.get(i, 0) == 0]
             if not missing or time.monotonic() > deadline:
                 break
             time.sleep(0.05)

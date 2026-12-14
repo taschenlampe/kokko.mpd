@@ -42,8 +42,7 @@
       "startFavorites": true,
       "startRandom": true,
       "startGenres": true,
-      "startRows": 3,
-      "bridge": "legacy"
+      "startRows": 3
     },
     "schema": [
       {

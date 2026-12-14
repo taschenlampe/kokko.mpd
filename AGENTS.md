@@ -41,17 +41,16 @@ gone, with no message. `qmllint` is the only thing here that catches it.
 ## Where things live
 
 `Panel.qml` — the panel: tabs, frames, key handling. `BarWidget.qml` — the bar label,
-owns the bridge connection and the favorites set. `bin/mpd-bridge` — Python, one
-long-lived process speaking JSON lines. `tests/` — one driver per state machine plus the
-bridge unit tests. `docs/` — internals and mockups.
+owns the bridge connection and the favorites set. `bin/kokko-mpd-bridge` — the entry
+point of the Python bridge in `kokko_mpd/`, one long-lived process speaking JSON
+lines. `tests/` — one driver per state machine plus the bridge unit tests. `docs/` —
+internals and mockups.
 
-## The bridge migration
+## The bridge
 
-`bin/mpd-bridge` (derived from omajam, see `NOTICE.md`) is **frozen**: only fixes
-that cannot wait, and each such fix is ported to the new bridge as well. A new,
-independently written bridge is built next to it in `kokko_mpd/` -- written against
-the contract in `docs/bridge-contract.md`, not by copying the old file. The old
-bridge stays in the repo until the new one has been used for at least one release.
+The bridge is the independently written package in `kokko_mpd/`, started as
+`bin/kokko-mpd-bridge`. It is written against the contract in
+`docs/bridge-contract.md`.
 
 - Do not change the JSON Lines interface without changing `docs/bridge-contract.md`
   and the contract tests (`tests/contract/`) in the same commit.

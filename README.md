@@ -254,27 +254,15 @@ for every key. No restart needed.
   index of a big library takes minutes (measured: 14 105 tracks, 345 s over NFSv4) and is
   incomplete until it finishes.
 
-## Two bridges
+## The bridge
 
-The widget talks to MPD through a small Python program it starts itself. There
-are two of them in this repository while the migration runs, and `shell.json`
-says which one your bar uses:
-
-```json
-{ "id": "kokko.mpd", "bridge": "next" }
-```
-
-`"next"` runs `bin/kokko-mpd-bridge`, the independently written bridge in
-`kokko_mpd/`; anything else — including no key at all, which is the default —
-runs the frozen `bin/mpd-bridge` that came from omajam. Switching restarts only
-that child process, from the settings tab's *Update* or on the next shell
-restart, and switching back is the same one key. Both are plain Python with no
-dependencies outside the standard library.
-
-The interface between the two — the lines the widget sends and the JSON events
-it reads — is written down in [docs/bridge-contract.md](docs/bridge-contract.md)
-and checked by `tests/contract/` against a fake MPD, so a change on either side
-that would break the widget fails the suite instead of the bar.
+The widget talks to MPD through a small Python program it starts itself:
+`bin/kokko-mpd-bridge`, the entry point of the `kokko_mpd/` package. It is plain
+Python with no dependencies outside the standard library. The lines the widget
+sends and the JSON events it reads are written down in
+[docs/bridge-contract.md](docs/bridge-contract.md) and checked by
+`tests/contract/` against a fake MPD, so a change on either side that would
+break the widget fails the suite instead of the bar.
 
 ## More
 
@@ -284,7 +272,7 @@ that would break the widget fails the suite instead of the bar.
 
 ## Origin
 
-`bin/mpd-bridge` and `Format.js` are from [matjam/omajam](https://github.com/matjam/omajam)
+`Format.js` is from [matjam/omajam](https://github.com/matjam/omajam)
 (MIT, © 2026 Nathan Ollerenshaw) — see `NOTICE.md` for changes. Everything else
 (`BarWidget.qml`, `Panel.qml`, `MiniPlayer.qml`, `Visualizer.qml`, and the whole
 `kokko_mpd/` package with `bin/kokko-mpd-bridge`) is original.

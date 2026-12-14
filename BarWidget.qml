@@ -18,10 +18,11 @@ import "Format.js" as Format
 // child of this widget instead, so any bar works; the cost is one bridge per
 // monitor -- which is one on a single-screen desktop.
 //
-// bin/mpd-bridge takes one JSON object per line on stdin and answers the same
-// way (see the header of that file): commands and queries in; `connected`,
+// bin/kokko-mpd-bridge takes one JSON object per line on stdin and answers the
+// same way (see docs/bridge-contract.md): commands and queries in; `connected`,
 // `state`, `art`, `database`, `ack` and one `result` per query out. The bridge
-// is taken from matjam/omajam (MIT) -- see NOTICE.md.
+// is the kokko_mpd/ package; Format.js is the part taken from matjam/omajam
+// (MIT) -- see NOTICE.md.
 Panel {
   id: root
   moduleName: "kokko.mpd"
@@ -31,15 +32,9 @@ Panel {
   readonly property string homeDir: Quickshell.env("HOME") || ""
   readonly property string pluginDir: homeDir === ""
     ? "" : homeDir + "/.config/omarchy/plugins/" + moduleName
-  // Which bridge to run: the frozen bin/mpd-bridge (omajam-derived) or the
-  // independent one in kokko_mpd/ behind bin/kokko-mpd-bridge. A shell.json key
-  // (`bridge`: "legacy" | "next"), deliberately without a settings-tab row: it is
-  // the switch of the migration, and after the old bridge is gone it goes away
-  // with it. The default stays "legacy" until the cutover flips this one word.
-  readonly property string bridgeKind: String(setting("bridge", "legacy")) === "next"
-    ? "next" : "legacy"
+  // The bridge is the package in kokko_mpd/ behind bin/kokko-mpd-bridge.
   readonly property string bridgePath: pluginDir === ""
-    ? "" : pluginDir + (bridgeKind === "next" ? "/bin/kokko-mpd-bridge" : "/bin/mpd-bridge")
+    ? "" : pluginDir + "/bin/kokko-mpd-bridge"
 
   // ------------------------------------------------------------- settings
   // Straight out of this widget's entry in shell.json, the same way every
@@ -364,7 +359,7 @@ Panel {
     root.bare(where === "" ? verb : verb + " " + where)
   }
 
-  // One queue or library mutation: {op, ...} as bin/mpd-bridge documents.
+  // One queue or library mutation: {op, ...} as docs/bridge-contract.md documents.
   function mutation(op, args) {
     var obj = { op: op }
     if (args) for (var k in args) obj[k] = args[k]
@@ -1648,11 +1643,6 @@ Panel {
   }
 
   // ---------------------------------------------------------- bridge process
-  // A switch between the two bridges is a restart of the child, not a reload:
-  // the other file is a different program. `switchingBridge` keeps that restart
-  // from looking like a crash (no error message, no 2.5 s wait).
-  property bool switchingBridge: false
-  onBridgeKindChanged: Qt.callLater(restartBridge)
   onBridgePathChanged: Qt.callLater(syncBridge)
   Component.onCompleted: Qt.callLater(syncBridge)
   onConnectionKeyChanged: Qt.callLater(sendConfig)
@@ -1661,20 +1651,6 @@ Panel {
     if (bridgePath === "") return
     if (bridge.running) return
     bridge.running = true
-  }
-
-  function restartBridge() {
-    if (bridgePath === "") return
-    if (!bridge.running) {
-      bridge.running = true
-      return
-    }
-    switchingBridge = true
-    bridge.running = false
-    Qt.callLater(function() {
-      switchingBridge = false
-      if (root.bridgePath !== "" && !bridge.running) bridge.running = true
-    })
   }
 
   Process {
@@ -1694,8 +1670,7 @@ Panel {
       root.connected = false
       root.status = ({})
       root.song = ({})
-      root.failPending(root.switchingBridge ? "bridge switched" : "bridge exited")
-      if (root.switchingBridge) return          // the switch starts the other one
+      root.failPending("bridge exited")
       root.lastError = "bridge exited (code " + code + ")"
       console.warn("kokko.mpd: bridge exited (code " + code + ") — restarting in 2.5s")
       restartTimer.restart()

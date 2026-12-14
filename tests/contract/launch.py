@@ -10,14 +10,9 @@ SourceFileLoader) and its `main()` is called. Two things happen first:
   loopback TCP ports other than the real MPD's (6600, and $KOKKO_MPD_FENCE_PORTS)
   and unix sockets below the scratch $HOME are allowed. Anything else -- the
   user's MPD, its unix socket, the internet -- is refused as if nothing were
-  listening. This matters: the old bridge dials 127.0.0.1:6600 the moment it
-  starts, before the widget's first `config` line arrives, so without the fence a
-  test run would talk to the user's real MPD.
-* **Tuning.** The timing knobs in $KOKKO_MPD_TUNING (a JSON object, e.g.
-  {"HEALTH_INTERVAL": 0.3}) are written onto the module's globals where a global
-  of that name exists -- that is how the frozen old bridge, which reads no
-  environment, runs with test timings. A bridge that reads its tuning from the
-  environment itself sees the same variable.
+  listening. A test run can never talk to the user's real MPD.
+* **Tuning.** The timing knobs arrive in $KOKKO_MPD_TUNING (a JSON object, e.g.
+  {"HEALTH_INTERVAL": 0.3}), which the bridge reads itself.
 
 The contract for a bridge executable is therefore: loadable as a module, and a
 `main()` that runs the bridge and returns its exit code.
@@ -25,7 +20,6 @@ The contract for a bridge executable is therefore: loadable as a module, and a
 
 import importlib.machinery
 import importlib.util
-import json
 import os
 import socket
 import sys
@@ -80,10 +74,6 @@ def main() -> int:
     module = importlib.util.module_from_spec(spec)
     sys.modules[loader.name] = module
     loader.exec_module(module)
-    tuning = json.loads(os.environ.get("KOKKO_MPD_TUNING") or "{}")
-    for name, value in tuning.items():
-        if hasattr(module, name):
-            setattr(module, name, value)
     return module.main()
 
 

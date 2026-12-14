@@ -38,8 +38,8 @@ missing — that is what lets CI and a desktop run the *same* file:
 
 | Needs | Checks |
 | --- | --- |
-| nothing but Python | `py_compile` and the unit tests of both bridges, `tests/check_consistency.py` (manifest complete, every setting the panel offers exists in the schema, `defaults` agrees with it, `\u` escapes carry exactly four hex digits), and `tests/contract/` — the widget's interface to the bridge, against a fake MPD |
-| node | the state tests and the two table tests (`tests/test_looks_and_tabs.js`: one Band file per look and `1`…`9`/`0` per tab; `tests/test_bridge_switch.js`: which bridge `shell.json` selects) |
+| nothing but Python | the bridge's unit tests (`kokko_mpd/`), `tests/check_consistency.py` (manifest complete, every setting the panel offers exists in the schema, `defaults` agrees with it, `\u` escapes carry exactly four hex digits), and `tests/contract/` — the widget's interface to the bridge, against a fake MPD |
+| node | the state tests and the table test (`tests/test_looks_and_tabs.js`: one Band file per look and `1`…`9`/`0` per tab) |
 | Qt and the Omarchy shell | `qmllint`, `omarchy plugin validate` |
 | the running desktop | `tests/smoke_mpd.py`, `tests/smoke_ui.py` |
 
@@ -80,12 +80,11 @@ Then run it as a service with `restart: unless-stopped` and
 `/var/run/docker.sock:/var/run/docker.sock`; `node:20-bookworm` is the image
 because `actions/checkout` needs Node and `python3` comes in per `apt-get`.
 
-## The bridge migration
+## The bridge contract
 
-The bridge is being rewritten as an independent package (`kokko_mpd/`) next to the
-old `bin/mpd-bridge`, which is frozen until the switch. What both must do is written
-down in [docs/bridge-contract.md](docs/bridge-contract.md); the contract tests check
-it against a fake MPD, never against a real one:
+The bridge is the independent package `kokko_mpd/` behind `bin/kokko-mpd-bridge`.
+What it must do is written down in [docs/bridge-contract.md](docs/bridge-contract.md);
+the contract tests check it against a fake MPD, never against a real one:
 
 ```sh
 python3 tests/contract/run.py                 # the bridge the widget starts today

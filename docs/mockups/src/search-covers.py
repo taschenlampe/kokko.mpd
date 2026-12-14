@@ -18,14 +18,19 @@ The queue's mockups argued against covers there because the panel header already
 shows the playing album at 127 px. In a search that header shows the *playing*
 track, not the hit -- so this is a different question.
 """
-import importlib.machinery
-import importlib.util
 import os
 import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-BRIDGE = os.path.join(os.path.dirname(ROOT), "bin", "mpd-bridge")
+sys.path.insert(0, os.path.dirname(ROOT))
+
+from kokko_mpd import library  # noqa: E402
+from kokko_mpd.artwork import picture_for  # noqa: E402
+from kokko_mpd.bridge import Bridge  # noqa: E402
+from kokko_mpd.connection import dial, target_from  # noqa: E402
+from kokko_mpd.tuning import T  # noqa: E402
 
 BG, FG, ACCENT = "#05182e", "#f6dcac", "#faa968"
 TERM = "a-ha"
@@ -72,14 +77,6 @@ CHIPS = ["Queue", "Search", "Albums", "Artists", "Genres", "Library", "Playlists
          "Radio", "Settings", "Start"]
 
 
-def load_bridge():
-    loader = importlib.machinery.SourceFileLoader("bridge_cov", BRIDGE)
-    spec = importlib.util.spec_from_loader("bridge_cov", loader)
-    mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
-    return mod
-
-
 def fmt_time(seconds):
     try:
         total = int(float(seconds))
@@ -93,11 +90,10 @@ def group_of(row, tag):
 
 
 def main():
-    br = load_bridge()
-    conn = br.MPDConn(br.parse_target("127.0.0.1", 6600), "")
-    conn.connect()
-    bridge = br.Bridge()
-    rows = bridge.execute_query(conn, "search", {"term": TERM, "limit": 500})
+    target, password = target_from("", 0)
+    conn = dial(target, password, T.CONNECT_TIMEOUT, T.CMD_TIMEOUT)
+    bridge = Bridge()
+    rows = library.search(conn, {"term": TERM, "limit": 500}, 500)
     print("Treffer:", len(rows))
 
     # one cover per album, through the same `art` query the panel uses
@@ -106,10 +102,8 @@ def main():
         album = group_of(row, "album")
         if not album or album in covers:
             continue
-        answer = bridge.execute_query(conn, "art", {
-            "uri": str(row.get("file") or ""), "album": album,
-            "albumartist": group_of(row, "albumartist")})
-        path = str((answer[0] if answer else {}).get("path") or "")
+        path = picture_for(bridge, conn, str(row.get("file") or ""), album,
+                           group_of(row, "albumartist"))
         covers[album] = path
         if not path:
             art_missing += 1

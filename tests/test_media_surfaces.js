@@ -533,7 +533,7 @@ function caseDerived() {
 
 // --- 5: the two texts -------------------------------------------------------
 // The probe rule (interval, timeout, misses) lives in one place: the comment
-// above HEALTH_INTERVAL in bin/mpd-bridge. Prose points at it instead of
+// above HEALTH_INTERVAL in kokko_mpd/tuning.py. Prose points at it instead of
 // repeating the numbers -- and the restart action says how long the unit's stop
 // limit can leave it looking idle.
 //
@@ -575,7 +575,7 @@ function caseTexts() {
   // ... and that file has to be the honest one: it names the bridge constant the
   // numbers live in, the surfaces that stop pretending, and the drop-in with both
   // durations -- spelled either way, it is the facts that count.
-  const bridgeOk = /HEALTH_INTERVAL|bin\/mpd-bridge/.test(docs)
+  const bridgeOk = /HEALTH_INTERVAL|kokko_mpd/.test(docs)
   const surfacesOk = /band|hover card|wallpaper/i.test(docs)
   const dropinOk = /\bTimeoutStopSec\b/.test(docs)
     && /override\.conf/.test(docs)
@@ -594,7 +594,7 @@ function caseTexts() {
         : "not found"),
       "  no \"20 s\" left: " + (bulletM ? !/\b20 s\b/.test(bullet) : false)
         + ", hands the depth over (docs/internals.md): " + (bulletM ? readmeLink : false),
-      "docs/internals.md : names the bridge (HEALTH_INTERVAL/bin/mpd-bridge): " + bridgeOk
+      "docs/internals.md : names the bridge (HEALTH_INTERVAL/kokko_mpd): " + bridgeOk
         + ", names the surfaces (band/hover card/wallpaper): " + surfacesOk,
       "  drop-in named (TimeoutStopSec in override.conf, 90 s and 5 s): " + dropinOk,
       "expected: the numbers stay in the bridge comment, the README points at the file"

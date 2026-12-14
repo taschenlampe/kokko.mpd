@@ -166,7 +166,7 @@ until it was fixed: the album view is quiet now, the rest of this is still ahead
   its frame the way `activate()` does instead of by hand.
 - The frame carries the album filter, not the artist (`1310–1313`); the footer's
   artist has to be derived from the rows. They do carry it: `albumartist` is in
-  `SONG_FIELDS` (`bin/mpd-bridge:187–199`, the find path at `2309`).
+  `SONG_FIELDS` (`kokko_mpd/records.py`, the find path in `kokko_mpd/library.py`).
 - There is no total time anywhere: sum `row.time` and skip rows without it.
 - `track` and `disc` are in the rows but deliberately never displayed (`1141–1142`)
   — the gutter and a `DISC 2` line are possible without touching the bridge.

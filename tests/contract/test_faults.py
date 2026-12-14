@@ -2,7 +2,7 @@
 
 import time
 
-from harness import ContractCase, LEGACY, legacy_differs
+from harness import ContractCase
 
 JAIL = "Thin Lizzy/Jailbreak/01 Jailbreak.flac"
 SOUTH = "Thin Lizzy/Jailbreak/02 Southbound.flac"
@@ -124,18 +124,13 @@ class ServerHangsUp(ContractCase):
 
     def test_waiting_queries_are_answered_when_the_settings_change(self):
         busy, waiting = self.settings_change_during_queries()
-        if LEGACY:
-            self.unanswered_ok.add(busy)
         for qid in waiting:
             ev = self.bridge.result(qid, 6.0)
             self.assertIsNotNone(ev, "query %d never answered" % qid)
             self.assertTrue(ev.get("dropped"))
 
-    @legacy_differs("a query in flight during a settings change is never answered")
     def test_the_query_in_flight_is_answered_when_the_settings_change(self):
         busy, _ = self.settings_change_during_queries()
-        if LEGACY:
-            self.unanswered_ok.add(busy)
         self.assertIsNotNone(self.bridge.result(busy, 6.0), "the running query was never answered")
 
 

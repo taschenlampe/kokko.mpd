@@ -5,7 +5,7 @@ import socket
 import subprocess
 import time
 
-from harness import ContractCase, legacy_differs
+from harness import ContractCase
 from fakempd.server import FakeMPD
 
 
@@ -23,7 +23,6 @@ class Startup(ContractCase):
         self.assertEqual(ev["version"], "0.24.0")
         self.assertEqual(ev["target"], "127.0.0.1:%d" % self.mpd.port)
 
-    @legacy_differs("dials 127.0.0.1:6600 at start, before the widget's config arrives")
     def test_nothing_is_dialled_before_the_first_config(self):
         refused = [l for l in self.bridge.stderr if l.startswith("contract fence:")]
         self.assertEqual(refused, [], "the bridge connected somewhere before it was told where")

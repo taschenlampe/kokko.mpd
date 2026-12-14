@@ -28,17 +28,7 @@ warn() { printf '   WARN: %s\n' "$1"; }
 skip() { warn "$1"; SKIPPED+=("$2"); }
 join_skips() { local out="" s; for s in "$@"; do out="${out:+$out, }$s"; done; printf '%s' "$out"; }
 
-step "py_compile (Bridge)"
-if [ ! -f bin/mpd-bridge ]; then
-  bad "missing file: bin/mpd-bridge"
-elif python3 -m py_compile bin/mpd-bridge; then note "ok"; else bad "the bridge does not compile"; fi
-
-step "unit tests (without MPD)"
-if [ ! -f tests/test_bridge.py ]; then
-  bad "missing test file: tests/test_bridge.py"
-elif python3 tests/test_bridge.py; then note "ok"; else bad "unit tests failed"; fi
-
-step "new bridge unit tests (kokko_mpd, without MPD)"
+step "bridge unit tests (kokko_mpd, without MPD)"
 if [ ! -d tests/unit ]; then
   bad "missing test directory: tests/unit"
 elif OUT=$(python3 -m unittest discover -s tests/unit -t tests/unit 2>&1); then
@@ -64,7 +54,7 @@ run_state_test() {
   fi
   return 0
 }
-STATE_TESTS=(tests/test_panel_state.js tests/test_barwidget_state.js tests/test_media_surfaces.js tests/test_bridge_switch.js tests/test_looks_and_tabs.js)
+STATE_TESTS=(tests/test_panel_state.js tests/test_barwidget_state.js tests/test_media_surfaces.js tests/test_looks_and_tabs.js)
 if command -v node >/dev/null 2>&1; then
   # The panel's and the widget's state machines are plain functions over the QML
   # source: these tests pull them out verbatim and drive them in node. They catch

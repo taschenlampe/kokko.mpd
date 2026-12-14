@@ -861,8 +861,9 @@ group("case 6: a scoped search keeps the narrowing it was started in");
 group("case 7: a compilation album opens with all of its tracks");
 {
   // MODELLED: how a filter selects songs. The bridge builds `(tag == 'value')`
-  // clauses from these pairs (bin/mpd-bridge:1236) or passes `tag value` on MPD
-  // < 0.21 (1240-1242); the matcher below is the reading of that, not its run.
+  // clauses from these pairs (kokko_mpd/filters.py: clause) or passes `tag value`
+  // on MPD < 0.21 (legacy_pairs); the matcher below is the reading of that, not
+  // its run.
   function matches(filter, song) {
     var out = true;
     (filter || []).forEach(function (pair) {
@@ -1093,7 +1094,7 @@ group("the search ranks by where the term matched, and says why");
   // The report: searching "southbound" (a Thin Lizzy song) put sixteen Millie
   // Jackson tracks above it -- their records carry `Label: Southbound` (the Stax
   // imprint) -- and the artist row said "1 tracks" while `a` appended 137. The
-  // bridge ranks the hits and marks the match (bin/mpd-bridge: rank_search_hits);
+  // bridge ranks the hits and marks the match (kokko_mpd/library.py: rank);
   // what is judged here is the pane: keeps that order, puts the searched artist
   // above the coincidence, names the tag, and says how much `a` appends.
   function hit(file, artist, album, title, match, rank, label) {

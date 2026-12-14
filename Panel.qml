@@ -800,7 +800,7 @@ Panel {
   //
   // A section whose answer is empty is left out instead of drawn as a dead
   // heading. The recent list is the only thing stored, it is a cache, and it says
-  // so in `bin/mpd-bridge` (RECENT_LIMIT).
+  // so in `kokko_mpd/recent.py` (RECENT_LIMIT).
   // How the screen is built: five switches and one row count, set in the settings
   // tab (tab 9) and owned by the widget (BarWidget.startNew ... startRows). The
   // fallbacks are manifest.json's defaults, so a host without them -- an older
