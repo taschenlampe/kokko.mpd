@@ -176,7 +176,7 @@ const FUNCTIONS = [
   "loadFrame", "loadSearch", "presentRows",
   // The start screen: five answers, two stages, one list.
   "loadStart", "startPicksStage", "paintStart", "startRows", "startAlbumRow",
-  "startAlbumsFrom", "isoDay", "ago", "openStartRow",
+  "startAlbumsFrom", "isoDay", "ago", "openStartRow", "startFitting",
   // The stars.
   "loadFavorites", "isFavorite", "toggleFavorite",
   "startTrackRow",
@@ -344,6 +344,12 @@ function makePanel(opts) {
     carrySel: null,
     loadedFrame: null,
     favSet: ({}),
+    // Panel.qml measures the list; the model gets a height the test can set.
+    startHeight: 0,
+    startRowH: 27,
+    startHeaderH: 29,
+    startGapH: 1,
+    startFallbackH: 360,
     scanRequested: false,
     pendingSelect: "",
     pendingCenter: -1,
@@ -2281,6 +2287,7 @@ group("case 18: a queue reload keeps the cursor on its row");
   let rnd = 0;
   Math.random = function () { return (rnd++ % 3) / 3; };
   const P = makePanel();
+  P.root.startHeight = 600;                       // a panel with room for everything
   P.root.setTab("start");
   check("the frame is the start frame", P.root.frameMode === "start", P.root.frameMode);
   check("it asks six questions, one per source", P.queries.length === 6,
@@ -3296,6 +3303,38 @@ group("case 18: a queue reload keeps the cursor on its row");
   const manifest = fs.readFileSync(path.join(__dirname, "..", "manifest.json"), "utf8");
   check("the plugin's schema offers the look",
         /"phosphor"/.test(manifest), "coverLook has no phosphor option");
+}
+
+// ---------------------------------------------------------------- case 24
+// The screen measures instead of assuming: the setting says how many rows a
+// section may have, the list's height says how many sections fit. Five sections of
+// three rows was 565 px in a 360 px list under the player band -- the last section
+// cut in half at the fold.
+{
+  group("case 24: the start screen fits the list it has");
+  const T = makePanel();
+  T.root.startHeight = 360;                 // a panel with the player band up
+  check("five sections in 360 px: four of two rows",
+        JSON.stringify(T.root.startFitting(5)) === JSON.stringify({ per: 2, keep: 4 }),
+        JSON.stringify(T.root.startFitting(5)));
+  T.root.startHeight = 600;
+  check("room for all five, three rows each",
+        JSON.stringify(T.root.startFitting(5)) === JSON.stringify({ per: 3, keep: 5 }),
+        JSON.stringify(T.root.startFitting(5)));
+  T.root.startHeight = 200;
+  check("a very short list keeps two sections, not five slivers",
+        JSON.stringify(T.root.startFitting(5)) === JSON.stringify({ per: 2, keep: 2 }),
+        JSON.stringify(T.root.startFitting(5)));
+  T.root.startHeight = 360;
+  T.host.startRows = 1;
+  check("a setting of one row is compact, not dropped",
+        JSON.stringify(T.root.startFitting(5)) === JSON.stringify({ per: 1, keep: 5 }),
+        JSON.stringify(T.root.startFitting(5)));
+  T.host.startRows = 3;
+  T.root.startHeight = 0;
+  check("before the first layout pass the band's height is assumed",
+        JSON.stringify(T.root.startFitting(5)) === JSON.stringify({ per: 2, keep: 4 }),
+        JSON.stringify(T.root.startFitting(5)));
 }
 
 // --------------------------------------------------------------- report

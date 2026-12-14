@@ -819,6 +819,18 @@ Panel {
   // The one section that is not a list of albums: two genre rows are a choice,
   // three are a list. They stay at two whatever the number says.
   readonly property int startGenreRows: Math.min(2, root.startRowCount)
+  // What the screen can hold, measured instead of assumed. The setting above says
+  // how many rows a section *may* have; the list's own height says how many
+  // sections there is room for. Without this, five sections of three rows came to
+  // 565 px in a 360 px list under the player band, and the last section was cut
+  // in half at the fold.
+  property real startHeight: 0
+  readonly property real startRowH: Style.space(27)
+  readonly property real startHeaderH: Style.space(29)
+  readonly property real startGapH: Style.space(1)
+  // Before the first layout pass there is no height yet; this is what fits under
+  // the player band, so the first paint is not the one that overflows.
+  readonly property real startFallbackH: Style.space(360)
   // Genres are picked from a wider pool and then counted: 228 genre names in this
   // library include "Singer & Songwriter" with one track, and three of those are a
   // decoration, not a way in. The largest of eight candidates are the section.
@@ -1043,20 +1055,51 @@ Panel {
     root.presentRows("start", root.frame, rows)
   }
 
-  function startRows(parts) {
-    var rows = []
+  // How many rows a section may have and how many sections the screen may show.
+  // The setting is a maximum; the list's height is the truth. Whole sections in
+  // priority order -- a section with one row left is not a section, so the screen
+  // drops the last ones instead of shrinking every one of them to nothing.
+  function startFitting(sections) {
+    var setting = root.startRowCount
+    if (sections <= 0) return { per: setting, keep: 0 }
+    var room = root.startHeight > 0 ? root.startHeight : root.startFallbackH
+    function perFor(n) {
+      if (n <= 0) return setting
+      var space = room - n * root.startHeaderH
+      if (space <= 0) return 0
+      return Math.floor(space / (n * (root.startRowH + root.startGapH)))
+    }
+    // Two rows is the least a section can show and still be one -- unless the
+    // setting itself asks for one, in which case compact is the point.
+    var floorRows = Math.min(2, setting)
+    var keep = sections
+    while (keep > 1 && perFor(keep) < floorRows) keep = keep - 1
+    var per = perFor(keep)
+    if (per < 1) per = 1
+    return { per: Math.min(setting, per), keep: keep }
+  }
 
-    var added = root.startNewOn ? root.startAlbumsFrom(parts.added, root.startRowCount, true) : []
-    if (added.length > 0) {
-      rows.push({ type: "header", title: "New in the library · " + added.length + "  ›",
-                  door: { mode: "startList", section: "new", title: "New in the library" } })
-      rows = rows.concat(added)
-    } else if (root.startNewOn) {
-      var released = root.startAlbumsFrom(parts.released, root.startRowCount, false)
-      if (released.length > 0) {
-        rows.push({ type: "header", title: "New releases · " + released.length + "  ›",
-                    door: { mode: "startList", section: "released", title: "New releases" } })
-        rows = rows.concat(released)
+  function startRows(parts) {
+    // Every section is built to the setting's maximum first; what the screen can
+    // hold is decided afterwards, by startFitting.
+    var sections = []
+    function section(label, rows, door, tab, counted) {
+      if (!rows || rows.length === 0) return
+      sections.push({ label: label, rows: rows, door: door || null, tab: tab || "",
+                      counted: counted !== false })
+    }
+
+    if (root.startNewOn) {
+      var added = root.startAlbumsFrom(parts.added, root.startRowCount, true)
+      if (added.length > 0) {
+        section("New in the library", added,
+                { mode: "startList", section: "new", title: "New in the library" })
+      } else {
+        var released = root.startAlbumsFrom(parts.released, root.startRowCount, false)
+        if (released.length > 0) {
+          section("New releases", released,
+                  { mode: "startList", section: "released", title: "New releases" })
+        }
       }
     }
 
@@ -1069,11 +1112,8 @@ Panel {
       row.when = root.ago(rec.at)
       recent.push(row)
     }
-    if (recent.length > 0) {
-      rows.push({ type: "header", title: "Recently played · " + recent.length + "  ›",
-                  door: { mode: "startList", section: "recent", title: "Recently played" } })
-      rows = rows.concat(recent)
-    }
+    section("Recently played", recent,
+            { mode: "startList", section: "recent", title: "Recently played" })
 
     // Favourites: the tracks the user starred, newest first (the playlist appends,
     // so the newest star is its last row). Track rows, not album rows -- `enter`
@@ -1086,27 +1126,37 @@ Panel {
       var favRow = root.startTrackRow(favSrc[fav] || {})
       if (favRow.file !== "") favs.push(favRow)
     }
-    if (favs.length > 0) {
-      rows.push({ type: "header", title: "Favorites · " + favs.length + "  ›",
-                  door: { mode: "startList", section: "favorites", title: "Favorites" } })
-      rows = rows.concat(favs)
-    }
+    section("Favorites", favs,
+            { mode: "startList", section: "favorites", title: "Favorites" })
 
-    var picks = root.startRandomOn ? (parts.picks || []) : []
-    if (picks.length > 0) {
-      rows.push({ type: "header", title: "Random · " + picks.length })
-      for (var p = 0; p < picks.length; p++) rows.push(root.startAlbumRow(picks[p] || {}))
-    }
-
+    // Genres before Random: when the room runs out, "what else is there" is worth
+    // more than one more coincidence. Both stay behind their switch.
     var names = root.startGenresOn ? (parts.genreNames || []) : []
     var counts = parts.counts || []
-    if (names.length > 0) {
-      rows.push({ type: "header", title: "Genres  ›", tab: "genres" })
-      for (var q = 0; q < names.length; q++) {
-        var n = Number(counts[q])
-        rows.push({ type: "startGenre", title: names[q], genre: names[q],
-                    tracks: (isFinite(n) && n > 0) ? n : 0 })
-      }
+    var genreRows = []
+    for (var q = 0; q < names.length; q++) {
+      var n = Number(counts[q])
+      genreRows.push({ type: "startGenre", title: names[q], genre: names[q],
+                       tracks: (isFinite(n) && n > 0) ? n : 0 })
+    }
+    section("Genres", genreRows, null, "genres", false)
+
+    var picks = root.startRandomOn ? (parts.picks || []) : []
+    var pickRows = []
+    for (var p = 0; p < picks.length; p++) pickRows.push(root.startAlbumRow(picks[p] || {}))
+    section("Random", pickRows)
+
+    var fit = root.startFitting(sections.length)
+    var rows = []
+    for (var s = 0; s < sections.length && s < fit.keep; s++) {
+      var sec = sections[s]
+      var take = Math.min(fit.per, sec.rows.length)
+      if (sec.tab === "genres") take = Math.min(take, root.startGenreRows)
+      if (take <= 0) continue
+      var arrow = (sec.door || sec.tab !== "") ? "  ›" : ""
+      var title = sec.counted ? (sec.label + " · " + take + arrow) : (sec.label + arrow)
+      rows.push({ type: "header", title: title, door: sec.door, tab: sec.tab })
+      for (var i = 0; i < take; i++) rows.push(sec.rows[i])
     }
 
     // Every switch off is a setting, not an empty library -- so the screen says
@@ -3518,6 +3568,9 @@ Panel {
         clip: true
         model: root.rows
         spacing: Style.space(1)
+        // What the screen can hold, measured: the band and the footer take what
+        // they take, and the start screen's section count depends on it.
+        onHeightChanged: root.startHeight = height
 
         delegate: Item {
           id: slot
