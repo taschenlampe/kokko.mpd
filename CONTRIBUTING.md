@@ -43,7 +43,7 @@ missing — that is what lets CI and a desktop run the *same* file:
 | Qt and the Omarchy shell | `qmllint`, `omarchy plugin validate` |
 | the running desktop | `tests/smoke_mpd.py`, `tests/smoke_ui.py` |
 
-`tests/smoke_ui.py` opens the panel, walks all eight tabs over the widget's own
+`tests/smoke_ui.py` opens the panel, walks all nine tabs over the widget's own
 `state` channel and checks what a human would otherwise have to look at: the tab
 really switched, the selection sits inside the visible window, the footer hint still
 fits, and the log has no load failure. It waits on **observable changes** instead of

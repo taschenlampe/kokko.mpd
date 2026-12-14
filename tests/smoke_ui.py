@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Smoke test of the running panel, over the widget's own `state` channel.
 
-Walks all eight tabs and checks what a human would otherwise have to look at:
+Walks all nine tabs and checks what a human would otherwise have to look at:
 the tab really switched, the list has rows, the selection sits inside the visible
 window, the footer hint still fits (that is the check that caught five truncated
 tabs once), and the widget logged no load failure.
@@ -25,9 +25,9 @@ import sys
 import time
 
 PLUGIN_ID = "kokko.mpd"
-TABS = 8
+TABS = 9                  # the nine digits 1..9: queue .. settings (`0` is start)
 SHELL_LOG_DIR = "/usr/share/omarchy/shell"
-SETTINGS_ROWS = 20
+SETTINGS_ROWS = 30        # 8 group headers + 22 setting/action rows
 READY_DEADLINE = 45.0     # how long the widget may take to answer after a restart
 CHANGE_DEADLINE = 12.0    # how long one key press may take to show up
 
@@ -89,6 +89,27 @@ def panel(st):
     return (st or {}).get("panel") or {}
 
 
+def visible_window(p):
+    """The rows the list is showing, as (first, last) -- clamped to what exists.
+
+    `state.panel.visible` comes from ListView.indexAt on the top and the bottom
+    edge of the viewport. Below the last row that answers -1: a three-row list in
+    a 350 px window is still fully visible, it just ends before the bottom edge.
+    Reading -1 as a number made such a tab look as if nothing were on screen.
+    """
+    rows = p.get("rows") or 0
+    vis = p.get("visible") or {}
+    first, last = vis.get("first"), vis.get("last")
+    if first is None or last is None:
+        return None, None
+    if rows > 0:
+        if first < 0:
+            first = 0
+        if last < 0:
+            last = rows - 1
+    return first, last
+
+
 def main():
     step("shell reachable?")
     if not have("omarchy-shell"):
@@ -136,10 +157,10 @@ def main():
                 rows = p.get("rows") or 0
                 if not rows:
                     return True
-                vis = p.get("visible") or {}
-                if vis.get("first") is None:
+                vfirst, vlast = visible_window(p)
+                if vfirst is None:
                     return True
-                return vis["first"] <= (p.get("sel") or 0) <= vis["last"]
+                return vfirst <= (p.get("sel") or 0) <= vlast
 
             st, waited = wait_for(settled, deadline=CHANGE_DEADLINE)
             p = panel(st)
@@ -149,12 +170,13 @@ def main():
             rows = p.get("rows")
             sel = p.get("sel")
             vis = p.get("visible") or {}
+            vfirst, vlast = visible_window(p)
             hint = str(p.get("hint") or "")
             trunc = p.get("hintTruncated")
 
             seen.append(tab)
             note("%d  %-10s Zeilen %-6s Auswahl %-4s sichtbar %s-%s  %s" % (
-                n, tab, rows, sel, vis.get("first"), vis.get("last"),
+                n, tab, rows, sel, vfirst, vlast,
                 "Hinweis gekuerzt!" if trunc else ""))
 
             if not tab:
@@ -170,9 +192,9 @@ def main():
             if rows:
                 if not (0 <= (sel or 0) < rows):
                     bad("tab %s: selection %s outside 0..%s" % (tab, sel, rows - 1))
-                if vis.get("first") is not None and not (vis["first"] <= (sel or 0) <= vis["last"]):
+                if vfirst is not None and not (vfirst <= (sel or 0) <= vlast):
                     bad("tab %s: selection %s is not in the visible window %s-%s" % (
-                        tab, sel, vis.get("first"), vis.get("last")))
+                        tab, sel, vfirst, vlast))
                 if not (vis.get("h") or 0) > 0:
                     bad("tab %s: the list has no room (h=%s)" % (tab, vis.get("h")))
 
@@ -182,11 +204,15 @@ def main():
             note("all %d answered, names distinct" % TABS)
 
         step("settings tab: grouping, and the footer that must not be cut")
-        rc, _ = ipc("key", "8")
+        # Leave the tab the walk ended on (settings, key 9) so the digit below
+        # proves a real switch rather than reading the state it is already in.
+        ipc("key", "1")
+        wait_for(lambda s: str(panel(s).get("tab")) == "queue")
+        rc, _ = ipc("key", "9")
         st, waited = wait_for(lambda s: str(panel(s).get("tab")) == "settings")
         p = panel(st)
         if str(p.get("tab")) != "settings":
-            bad("key 8 did not land on the settings tab")
+            bad("key 9 did not land on the settings tab")
         else:
             rows = p.get("rows")
             peek = p.get("peek") or []
@@ -194,7 +220,7 @@ def main():
             note("Zeilen %s, Auswahl %s, Hinweis gekuerzt: %s" % (rows, sel, p.get("hintTruncated")))
             note("die ersten: %s" % ", ".join(peek))
             if rows != SETTINGS_ROWS:
-                bad("expected %d rows (6 headers + 14 settings), got %s" % (SETTINGS_ROWS, rows))
+                bad("expected %d rows (8 headers + 22 settings/actions), got %s" % (SETTINGS_ROWS, rows))
             if sel != 1:
                 bad("the selection should skip the first header and land on row 1, got %s" % sel)
             if not peek or not peek[0].startswith("header|"):
