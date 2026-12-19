@@ -183,12 +183,13 @@ const FUNCTIONS = [
   // The doors behind the headings.
   "loadStartList",
   "breadcrumb",
-  "infoFor", "groupHits", "coverFor", "matchName", "matchNote", "groupNote",
+  "infoFor", "groupHits", "coverFor", "matchName", "hitFileNote", "insideWord",
+  "matchNote", "groupNote",
   "isSelectable",
   "firstSelectable", "lastSelectable", "carriedSelection",
   "rowIsSong", "activate", "addRow", "addOne", "addAll", "openPrompt",
   "closePrompt", "leavePrompt", "clearLocalFilter", "filterableFrame",
-  "searchWhileTyping", "searchNow", "applySearch",
+  "searchWhileTyping", "applySearch",
   "applyCategorySearch", "refreshFilteredRows", "applyLocalFilter",
   "openPromptForFrame", "submitPrompt", "rowTitle", "rowSub", "rowRight",
   // The queue in groups: heads by record, the artist column, the shared rail.

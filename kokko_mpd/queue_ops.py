@@ -24,10 +24,6 @@ def _uri(payload):
     return str(payload.get("uri") or "").strip()
 
 
-def _name(payload):
-    return str(payload.get("name") or "").strip()
-
-
 def install(bridge) -> None:
     ops = bridge.mutations
     ops["playid"] = _playid

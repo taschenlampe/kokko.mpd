@@ -175,9 +175,9 @@ def main():
             trunc = p.get("hintTruncated")
 
             seen.append(tab)
-            note("%d  %-10s Zeilen %-6s Auswahl %-4s sichtbar %s-%s  %s" % (
+            note("%d  %-10s rows %-6s selection %-4s visible %s-%s  %s" % (
                 n, tab, rows, sel, vfirst, vlast,
-                "Hinweis gekuerzt!" if trunc else ""))
+                "hint truncated" if trunc else ""))
 
             if not tab:
                 bad("tab %d: no name reported" % n)
@@ -217,8 +217,8 @@ def main():
             rows = p.get("rows")
             peek = p.get("peek") or []
             sel = p.get("sel")
-            note("Zeilen %s, Auswahl %s, Hinweis gekuerzt: %s" % (rows, sel, p.get("hintTruncated")))
-            note("die ersten: %s" % ", ".join(peek))
+            note("rows %s, selection %s, hint truncated: %s" % (rows, sel, p.get("hintTruncated")))
+            note("first rows: %s" % ", ".join(peek))
             if rows != SETTINGS_ROWS:
                 bad("expected %d rows (8 headers + 22 settings/actions), got %s" % (SETTINGS_ROWS, rows))
             if sel != 1:

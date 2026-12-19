@@ -1509,19 +1509,28 @@ Panel {
   // `Sergei Prokofiev` is the answer to "why is this here?"; a hit inside a longer
   // word says the word, because that is the whole reason and it is on no other
   // line ("Black Sabbath" for "abba").
+  // A hit in the file path names the folder it sits in -- the whole path would
+  // fill the line, and the folder is the part somebody recognises.
+  function hitFileNote(row) {
+    var folder = String(row.inword || "")
+    return folder !== "" ? "Folder: " + folder : ""
+  }
+
+  // A hit inside a longer word says the word, because that is the whole reason
+  // and it is on no other line.
+  function insideWord(row) {
+    var word = String(row.inword || "")
+    return word !== "" ? "inside “" + word + "”" : ""
+  }
+
   function groupNote(row, kind) {
     if (!row) return ""
     var tag = String(row.match || "")
     if (tag === "") return ""
-    // A hit in the file path names the folder it sits in -- the whole path would
-    // fill the line, and the folder is the part somebody recognises.
-    if (tag === "file") {
-      var folder = String(row.inword || "")
-      return folder !== "" ? "Folder: " + folder : ""
-    }
+    if (tag === "file") return root.hitFileNote(row)
     if (Number(row.pos) === 2) {
-      var word = String(row.inword || "")
-      if (word !== "") return "inside “" + word + "”"
+      var note = root.insideWord(row)
+      if (note !== "") return note
     }
     // The group's own tag is its title; an album row prints its artist as well.
     if (tag === String(kind || "")) return ""
@@ -1540,17 +1549,12 @@ Panel {
     if (!row) return ""
     var tag = String(row.match || "")
     if (tag === "") return ""
-    // A hit in the file path names the folder it sits in -- the whole path would
-    // fill the line, and the folder is the part somebody recognises.
-    if (tag === "file") {
-      var folder = String(row.inword || "")
-      return folder !== "" ? "Folder: " + folder : ""
-    }
+    if (tag === "file") return root.hitFileNote(row)
     // A shown tag needs no note -- except a hit inside a longer word: "Black
     // Sabbath" is on the row, that the term sits in "Sabbath" is not.
     if (Number(row.pos) === 2) {
-      var inside = String(row.inword || "")
-      if (inside !== "") return "inside “" + inside + "”"
+      var note = root.insideWord(row)
+      if (note !== "") return note
     }
     if (tag === "title" || tag === "artist" || tag === "album"
         || tag === "albumartist") return ""
@@ -1920,6 +1924,7 @@ Panel {
     return out === "" ? "(no playing track)" : out
   }
 
+  // -------------------------------------------------------- queue grouping
   // The queue in groups: the rows of one record sit under one head that names
   // it (album, the record's artist, year, how many tracks, how long), and the
   // rows below say only what is theirs. A record is album + albumartist -- not
@@ -2815,11 +2820,6 @@ Panel {
     promptDebounce.restart()
   }
 
-  function searchNow() {
-    promptDebounce.stop()
-    root.applySearch(root.promptText)
-  }
-
   Timer {
     id: promptDebounce
     interval: 250
@@ -3590,9 +3590,19 @@ Panel {
             var h = slot.head
             if (!h || h.kind !== "album" || !root.host || h.file === "") return
             var file = h.file
-            root.host.artFor(file, h.album, h.albumartist, function(path) {
-              if (!slot.head || slot.head.file !== file) return
-              slot.headThumb = String(path || "")
+            slot.artFor(file, h.album, h.albumartist,
+              function() { return !!slot.head && slot.head.file === file },
+              function(path) { slot.headThumb = path })
+          }
+          // One art fetch, shared by the head and the album row: the host hands
+          // art out of its cache by song uri, so a second ask costs nothing. An
+          // answer that lands after the item was recycled is dropped by `still`,
+          // which compares the file it was asked for; `apply` puts the path in
+          // the item's own slot.
+          function artFor(file, album, albumartist, still, apply) {
+            root.host.artFor(file, album, albumartist, function(path) {
+              if (!still()) return
+              apply(String(path || ""))
             })
           }
           // A delegate torn down in the same breath as its data leaves the id
@@ -3743,12 +3753,10 @@ Panel {
               if (!(rowItem.startRow || rowItem.searchAlbumRow) || !r || !root.host) return
               var file = String(r.file || "")
               if (file === "") return
-              root.host.artFor(file, String(r.album || ""), String(r.albumartist || ""),
-                function(path) {
-                  if (!(rowItem.startRow || rowItem.searchAlbumRow)) return
-                  if (String((rowItem.modelData || {}).file || "") !== file) return
-                  rowItem.thumb = String(path || "")
-                })
+              slot.artFor(file, String(r.album || ""), String(r.albumartist || ""),
+                function() { return (rowItem.startRow || rowItem.searchAlbumRow)
+                  && String((rowItem.modelData || {}).file || "") === file },
+                function(path) { rowItem.thumb = path })
             }
             Component.onCompleted: rowItem.loadThumb()
             onModelDataChanged: rowItem.loadThumb()
